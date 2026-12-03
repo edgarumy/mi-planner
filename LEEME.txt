@@ -1,4 +1,4 @@
-MI PLANNER — versión 2.0
+MI PLANNER — versión 2.1
 ========================
 
 Control de actividades diarias. Funciona sin internet, sin instalar nada y sin

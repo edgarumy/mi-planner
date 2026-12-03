@@ -40,6 +40,7 @@ const App = (() => {
     if (UI.addCol) abrirAddCol(UI.addCol);
     if (TOUCH) document.querySelectorAll('[draggable]').forEach(x => x.removeAttribute('draggable'));
     document.querySelector('.app')?.classList.toggle('menu-open', !!UI.menu);
+    Efectos.despuesDeRender();
   }
   const keyOf = el => el.dataset.ov ? 'ov:' + el.dataset.ov : el.classList.contains('board-scroll') ? 'board' : el.classList.contains('scroll') ? 'pop' : el.dataset.keepScroll;
   const findByKey = k => k?.startsWith('ov:') ? document.querySelector(`.overlay[data-ov="${k.slice(3)}"]`) : k === 'board' ? $('.board-scroll') : k === 'pop' ? $('.pop .scroll') : null;

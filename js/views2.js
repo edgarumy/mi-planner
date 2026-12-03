@@ -196,7 +196,17 @@ const V2 = (() => {
     const items = D().plan.items.map(M().get).filter(Boolean); const hechasHoy = items.filter(t => tipoDe(t.estado) === 'hecho').length;
     const kpi = (lab, n, sub, cls = '', href = '') => `<${href ? `a href="${href}"` : 'div'} class="kpi ${cls}"><span class="lab">${lab}</span><b>${n}</b><span class="muted small">${sub}</span></${href ? 'a' : 'div'}>`;
 
-    return `<div class="head"><div><h1>Métricas</h1><p class="sub">${UI.proyectos.size ? `Filtrado a ${UI.proyectos.size} ${UI.proyectos.size === 1 ? 'proyecto' : 'proyectos'}` : 'Todos los proyectos'} · al ${e(U.fCorta(h))}</p></div></div>
+    const hechasTot = ts.filter(t => tipoDe(t.estado) === 'hecho').length;
+    const pctGen = hechasTot + act.length ? hechasTot / (hechasTot + act.length) * 100 : 0;
+    const hora = new Date().getHours();
+    const saludo = hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches';
+    const enDiaPend = items.length - hechasHoy;
+    return `<section class="hero-agua"><canvas class="agua" aria-hidden="true"></canvas>
+      <div class="hero-txt"><span class="kicker">Métricas · ${e(U.fLarga(h))}${UI.proyectos.size ? ` · ${UI.proyectos.size} ${UI.proyectos.size === 1 ? 'proyecto' : 'proyectos'}` : ''}</span>
+        <h1>${saludo}</h1>
+        <p>Tienes <b>${act.length}</b> ${act.length === 1 ? 'tarea activa' : 'tareas activas'}${venc.length ? `, <b>${venc.length}</b> ${venc.length === 1 ? 'vencida' : 'vencidas'}` : ''} y <b>${enDiaPend}</b> ${enDiaPend === 1 ? 'pendiente' : 'pendientes'} en tu día. Este mes llevas <b>${compMes}</b> ${compMes === 1 ? 'completada' : 'completadas'}.</p>
+        <span class="hint-agua">Pasa el cursor o el dedo sobre el agua</span></div>
+      <div class="hero-ring">${Efectos.anillo(pctGen, { tam: 156, grosor: 13, id: 'general', etiqueta: 'finalizadas', sub: `${hechasTot} de ${hechasTot + act.length}`, claro: true })}</div></section>
     <div class="filters">${V.filtroProyectos(UI)}</div>
     <div class="kpis">
       ${kpi('Activas', act.length, 'sin contar hechas ni Parking Lot', 'hero', '#/tablero')}

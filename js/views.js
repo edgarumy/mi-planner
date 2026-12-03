@@ -164,10 +164,11 @@ const V = (() => {
       <div id="lista-dia" style="display:flex;flex-direction:column;gap:8px">${lista}</div>
     </div>
     <aside aria-label="Resumen del día">
+      <div class="card objetivo">${Efectos.anillo(items.length ? hechas / items.length * 100 : 0, { tam: 176, grosor: 16, id: 'dia', etiqueta: 'del objetivo', sub: `${hechas} de ${items.length} ${items.length === 1 ? 'tarea' : 'tareas'}` })}
+        <span class="obj-msg">${!items.length ? 'Agrega tareas a tu día para empezar.' : hechas === items.length ? 'Objetivo del día cumplido.' : `Te ${items.length - hechas === 1 ? 'falta 1 tarea' : `faltan ${items.length - hechas} tareas`} para cumplir tu día.`}</span></div>
       <div class="card"><div style="display:flex;justify-content:space-between"><span class="lab">Prioridades del día</span><b>${usadas} / ${max}</b></div>${meter(usadas, max)}
         <span class="muted small">${usadas >= max ? 'Llegaste al límite. Las urgencias no cuentan.' : `Quedan ${max - usadas} lugares. Las urgencias no cuentan.`}</span></div>
-      <div class="card"><span class="lab">Progreso de hoy</span><div><span style="font-size:28px;font-weight:700">${hechas}</span> <span class="muted">de ${items.length} tareas</span></div>
-        <div class="bar"><div style="width:${items.length ? Math.round(hechas / items.length * 100) : 0}%"></div></div></div>
+
       <div class="card"><div style="display:flex;align-items:center;gap:8px;font-weight:600">${ic('cal')}Próximos días</div>
         <div class="mini-list">${prox.join('') || '<span class="muted">Nada programado en los próximos 7 días.</span>'}</div><a href="#/cal" class="small" style="font-weight:600">Ver calendario</a></div>
       ${est ? `<div class="card" style="border-color:var(--ambl)"><div style="display:flex;align-items:center;gap:8px;font-weight:600;color:var(--amb)">${ic('alert')}Necesitan atención</div>
