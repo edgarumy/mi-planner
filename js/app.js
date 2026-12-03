@@ -2,7 +2,7 @@
 'use strict';
 
 const App = (() => {
-  const VISTAS = ['midia', 'planear', 'bandeja', 'grid', 'tablero', 'cal', 'espera', 'parking', 'recurrentes', 'proyectos'];
+  const VISTAS = ['midia', 'planear', 'bandeja', 'grid', 'tablero', 'cal', 'espera', 'parking', 'recurrentes', 'proyectos', 'proyecto', 'metricas', 'config'];
   const UI = {
     vista: 'midia', diaAgrupar: false, movil: [], pop: null, popQ: '', proyectos: new Set(), addCol: null,
     grid: { estados: new Set(['bandeja', 'porhacer', 'encurso', 'espera']), sort: { k: 'fecha', dir: 1 }, q: '', periodo: 'todo', desde: U.addDias(U.hoy(), -30), hasta: U.hoy(), soloEstancadas: false },
@@ -21,7 +21,7 @@ const App = (() => {
     if (!Model.datos) return;
     const act = document.activeElement; const fid = act && act.id; const sel = fid && 'selectionStart' in act ? [act.selectionStart, act.selectionEnd] : null;
     const scrolls = [...document.querySelectorAll('[data-keep-scroll], .overlay, .board-scroll, .pop .scroll')].map(el => [keyOf(el), el.scrollTop, el.scrollLeft]);
-    const vistas = { midia: V.miDia, planear: V.planear, bandeja: V.bandeja, grid: V.grid, tablero: V.tablero, cal: V.calendario, espera: V.espera, parking: V.parking, recurrentes: V.recurrentes, proyectos: V.proyectos };
+    const vistas = { midia: V.miDia, planear: V.planear, bandeja: V.bandeja, grid: V.grid, tablero: V.tablero, cal: V.calendario, espera: V.espera, parking: V.parking, recurrentes: V.recurrentes, proyectos: V.proyectos, proyecto: V2.proyecto, metricas: V2.metricas, config: V2.config };
     let main = vistas[UI.vista](UI);
     if (UI.vista === 'midia' && !Model.datos.tareas.length && !Model.datos.proyectos.length) main += bienvenidaVacia();
     $('#app').innerHTML = `<div class="app"><header class="topbar"><button class="iconbtn" data-a="menu" aria-label="Menú">${ic('menu')}</button><b>Mi Planner</b><button class="iconbtn" data-a="buscar" aria-label="Buscar" style="margin-left:auto">${ic('search')}</button></header>
@@ -68,6 +68,8 @@ const App = (() => {
 
   /* ---------- Utilidades de acciones ---------- */
   const T = id => Model.get(id);
+  /* Cualquier decisión dentro de Planear el día cuenta como día planeado */
+  function planeado() { if (UI.vista === 'planear' && !Model.datos.plan.planeadoA) Model.marcarPlaneado(); }
   function agregarAlDia(id, urgente) {
     if (Model.agregarDia(id, { urgente })) return true;
     if (confirm(`Ya tienes ${Model.datos.config.maxPrioridades} prioridades en tu día. ¿Agregarla de todos modos?`)) return Model.agregarDia(id, { forzar: true });
@@ -105,6 +107,22 @@ const App = (() => {
   const A = {
     abrir: d => { UI.tareaId = d.id; R(); },
     menu: () => { UI.menu = !UI.menu; R(); },
+    /* Configuración */
+    estMover: d => { Model.moverEstado(d.id, +d.v); R(); },
+    estColorSet: d => { Model.actualizarEstado(d.id, { color: d.v }); R(); },
+    estVisible: (d, el) => { Model.actualizarEstado(d.id, { visible: el.checked }); R(); },
+    estEliminar: d => { const s = Model.estadoCfg(d.id); const n = Model.tareas().filter(t => t.estado === d.id).length;
+      if (!confirm(`¿Eliminar el estado "${s.nombre}"?${n ? `\n\nSus ${n} tareas pasarán a "${nombreEst('porhacer')}".` : ''}`)) return;
+      Model.eliminarEstado(d.id); UI.grid.estados.delete(d.id); UI.cal.estados.delete(d.id); toast('Estado eliminado'); R(); },
+    /* Proyecto */
+    pTablero: d => { UI.proyectos = new Set([d.id]); irA('tablero'); },
+    pHechasTodas: () => { UI.pHechasTodas = true; R(); },
+    pNota: d => { const i = $('#p-nota'); const v = i?.value.trim(); if (!v) return; Model.agregarNotaProyecto(Model.proyecto(d.id), v); i.value = ''; UI.focus = 'p-nota'; R(); },
+    pNotaTarea: d => { const t = Model.notaATarea(Model.proyecto(d.id), d.v); if (t) toast(`Tarea ${t.id} creada desde la nota`); R(); },
+    pNotaQuitar: d => { if (confirm('¿Eliminar esta nota?')) { Model.quitarNotaProyecto(Model.proyecto(d.id), d.v); R(); } },
+    pContactoQuitar: d => { if (confirm('¿Eliminar este contacto?')) { Model.quitarContacto(Model.proyecto(d.id), d.v); R(); } },
+    pContactoAgregar: d => { const n = $('#pc-nombre').value.trim(); if (!n) { $('#pc-nombre').focus(); toast('Escribe el nombre del contacto'); return; }
+      Model.agregarContacto(Model.proyecto(d.id), { nombre: n, rol: $('#pc-rol').value, tema: $('#pc-tema').value.trim(), contacto: $('#pc-contacto').value.trim() }); UI.focus = 'pc-nombre'; toast('Contacto agregado'); R(); },
     enviarCampo: d => { const el = document.getElementById(d.for); if (el?.dataset.enter) E[el.dataset.enter]?.(el.dataset, el); },
     filtros: () => { UI.filtrosAbiertos = !UI.filtrosAbiertos; R(); },
     colMovil: d => { UI.tablero.colMovil = d.v; R(); },
@@ -130,15 +148,15 @@ const App = (() => {
       UI.modal = null; R();
     },
     importarMovil: async () => { const n = await Model.importarMovil(); UI.movil = []; toast(`${n} ${n === 1 ? 'nota pasó' : 'notas pasaron'} a la Bandeja`); R(); },
-    verEstancadas: () => { UI.grid.soloEstancadas = true; UI.grid.estados = new Set(['porhacer', 'encurso', 'espera']); irA('grid'); },
+    verEstancadas: () => { UI.grid.soloEstancadas = true; UI.grid.estados = new Set(ESTADOS.map(x => x[0]).filter(k => ['activo', 'espera'].includes(tipoDe(k)))); irA('grid'); },
     cargarEjemplo: () => { Model.cargarEjemplo(); toast('Datos de ejemplo cargados'); R(); },
 
     abrirFecha: (d, el) => { const i = el.parentElement.querySelector('input[type=date]'); try { i.showPicker(); } catch (e) { i.classList.remove('sr'); i.focus(); } },
-    planHoy: d => { if (agregarAlDia(d.id)) toast('Agregada a Mi día'); R(); },
-    planSoltar: d => { Model.decidir(d.id); R(); },
-    planParking: d => { const t = T(d.id); Model.cambiarEstado(t, 'parking'); Model.decidir(d.id); toast('Enviada al Parking Lot'); R(); },
-    saltarHoy: d => { const t = T(d.id); if (t) Model.saltarHoy(t); toast('Recurrente saltada por hoy'); R(); },
-    posponerSeg: d => { const t = T(d.id); if (!t?.espera) return; const base = t.espera.seguimiento && t.espera.seguimiento > U.hoy() ? t.espera.seguimiento : U.hoy();
+    planHoy: d => { planeado(); if (agregarAlDia(d.id)) toast('Agregada a Mi día'); R(); },
+    planSoltar: d => { planeado(); Model.decidir(d.id); R(); },
+    planParking: d => { planeado(); const t = T(d.id); Model.cambiarEstado(t, 'parking'); Model.decidir(d.id); toast('Enviada al Parking Lot'); R(); },
+    saltarHoy: d => { planeado(); const t = T(d.id); if (t) Model.saltarHoy(t); toast('Recurrente saltada por hoy'); R(); },
+    posponerSeg: d => { planeado(); const t = T(d.id); if (!t?.espera) return; const base = t.espera.seguimiento && t.espera.seguimiento > U.hoy() ? t.espera.seguimiento : U.hoy();
       const nueva = U.addDias(base, 2); Model.actualizar(t, { espera: Object.assign({}, t.espera, { seguimiento: nueva }) }, `Seguimiento pospuesto al ${U.fCorta(nueva)}.`); Model.decidir(t.id); R(); },
     yaRespondieron: d => { const t = T(d.id); if (!t) return; Model.cambiarEstado(t, 'encurso'); toast('Movida a En curso'); R(); },
     planListo: () => { Model.marcarPlaneado(); irA('midia'); },
@@ -237,10 +255,19 @@ const App = (() => {
 
   /* ---------- Cambios en campos ([data-ch], al salir del campo) ---------- */
   const C = {
-    reprogramar: (d, el) => { const t = T(d.id); if (!el.value) return; Model.actualizar(t, { fecha: el.value }, `Reprogramada al ${U.fCorta(el.value)}.`); Model.decidir(t.id); toast('Reprogramada al ' + U.fDia(el.value)); R(); },
+    reprogramar: (d, el) => { planeado(); const t = T(d.id); if (!el.value) return; Model.actualizar(t, { fecha: el.value }, `Reprogramada al ${U.fCorta(el.value)}.`); Model.decidir(t.id); toast('Reprogramada al ' + U.fDia(el.value)); R(); },
     setProyecto: (d, el) => { Model.actualizar(T(d.id), { proyectoId: el.value || null }); R(); },
     setSeguimiento: (d, el) => { const t = T(d.id); Model.actualizar(t, { espera: Object.assign({}, t.espera, { seguimiento: el.value || null }) }); R(); },
     gridPeriodo: (d, el) => { UI.grid.periodo = el.value; R(); },
+    cfgSet: (d, el) => { const c = Model.datos.config; let v = el.value;
+      if (el.type === 'number') { v = Math.round(+v); if (!isFinite(v) || v < +el.min) v = +el.min; if (v > +el.max) v = +el.max; }
+      else { v = v.trim(); if (!v) { R(); return; } }
+      c[d.k] = v; Model.cambio(); R(); },
+    estNombre: (d, el) => { const v = el.value.trim(); if (v) Model.actualizarEstado(d.id, { nombre: v }); R(); },
+    estColor: (d, el) => { Model.actualizarEstado(d.id, { color: el.value }); R(); },
+    pSet: (d, el) => { const p = Model.proyecto(UI.proyectoId); if (!p) return; let v = el.value; if (d.k === 'nombre') { v = v.trim(); if (!v) { R(); return; } }
+      if ((d.k === 'inicio' || d.k === 'fin') && !v) v = null; Model.actualizarProyecto(p, { [d.k]: v }); R(); },
+    pContactoSet: (d, el) => { Model.actualizarContacto(Model.proyecto(d.id), d.v, { [d.k]: el.value.trim() }); },
     gridRango: (d, el) => { UI.grid[d.k] = el.value; R(); },
     gridSort: (d, el) => { UI.grid.sort = { k: el.value, dir: el.value === 'actualizada' || el.value === 'completada' ? -1 : 1 }; R(); },
     xFecha: (d, el) => { UI.modal.o[d.k] = el.value; },
@@ -275,6 +302,10 @@ const App = (() => {
       } else res = Model.desdeCaptura(v, { estado: 'porhacer', proyectoId: key === 'none' ? null : key });
       UI.addCol = key; R();
     },
+    estAgregar: (d, el) => { const v = el.value.trim(); if (!v) return; const s = Model.agregarEstado(v); UI.grid.estados.add(s.key); UI.cal.estados.add(s.key); el.value = ''; UI.focus = 'est-nuevo'; toast(`Estado "${v}" agregado`); R(); },
+    pTarea: (d, el) => { const v = el.value.trim(); if (!v) return; const res = Model.desdeCaptura(v, { estado: 'porhacer', proyectoId: d.id });
+      if (res?.tarea && U.parseCaptura(v).proyecto) Model.actualizar(res.tarea, { proyectoId: d.id }); el.value = ''; UI.focus = 'p-tarea'; R(); },
+    pContactoAgregar: (d) => A.pContactoAgregar(d),
     dSubAgregar: (d, el) => { const v = el.value.trim(); if (!v) return; Model.agregarSub(T(d.id), v); el.value = ''; UI.focus = 'd-sub'; R(); },
     dEnlace: (d, el) => { let v = el.value.trim(); if (!v) return; if (!/^[a-z]+:\/\//i.test(v)) v = 'https://' + v; const t = T(d.id);
       let titulo = v; try { const u = new URL(v); titulo = u.hostname + (u.pathname.length > 1 ? u.pathname.slice(0, 40) : ''); } catch (e) { /* url libre */ }
@@ -396,7 +427,7 @@ const App = (() => {
     if (destino !== t.estado) {
       if (destino === 'espera') { UI.modal = { tipo: 'espera', id: t.id, orden: { antesDe: d.antes, ids } }; UI.focus = 'w-persona'; R(); return; }
       if (destino === 'hecho') completarConPregunta(t); else Model.cambiarEstado(t, destino);
-      toast(`${t.titulo} → ${EST[destino]}`);
+      toast(`${t.titulo} → ${nombreEst(destino)}`);
     }
     Model.moverEnColumna(t, 'estado', null, d.antes, ids); R();
   }
@@ -442,7 +473,9 @@ const App = (() => {
     setInterval(revisarMovil, 120000);
   }
   function ruta() {
-    const v = (location.hash.match(/^#\/(\w+)/) || [])[1];
+    const mm = location.hash.match(/^#\/(\w+)(?:\/([\w-]+))?/) || []; const v = mm[1];
+    if (v === 'proyecto') { if (UI.proyectoId !== mm[2]) UI.pHechasTodas = false; UI.proyectoId = mm[2]; }
+    if (UI.vista === 'planear' && v !== 'planear' && Model.datos?.plan.items.length && !Model.datos.plan.planeadoA) Model.marcarPlaneado();
     UI.vista = VISTAS.includes(v) ? v : 'midia'; UI.pop = null; UI.addCol = null; UI.menu = false; R();
     window.scrollTo(0, 0);
   }
@@ -457,6 +490,11 @@ const App = (() => {
     await Model.cargar(backend);
     Model.onCambio = tipo => { if (tipo === 'guardado') actualizarGuardado(); };
     if (!iniciado) { initEventos(); initDnD(); iniciado = true; }
+    if (!UI._estadosIni) {
+      UI._estadosIni = true;
+      UI.grid.estados = new Set(ESTADOS.map(x => x[0]).filter(k => !['hecho', 'parking'].includes(tipoDe(k))));
+      UI.cal.estados = new Set(ESTADOS.map(x => x[0]).filter(k => ['activo', 'espera'].includes(tipoDe(k))));
+    }
     UI.movil = await Model.leerMovil().catch(() => []);
     ruta();
   }
@@ -466,28 +504,52 @@ const App = (() => {
     const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.webmanifest'; document.head.appendChild(l);
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW', e));
   }
+  const conTiempo = (pr, ms, msg) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error(msg || 'tardó demasiado en responder')), ms))]);
+  function bienvenida(aviso) {
+    pantalla(`<h1>${aviso ? 'Mi Planner' : 'Bienvenido a Mi Planner'}</h1>
+      ${aviso ? `<div class="banner amb">${ic('alert', 's20')}<div class="txt">${aviso}</div></div>` : '<p>Tus tareas se guardan en archivos dentro de una carpeta de tu computadora. <b>Nada se guarda en el navegador</b> ni sale a internet.</p>'}
+      <ol><li>Da clic en <b>Elegir carpeta</b>.</li><li>En la laptop, elige tu carpeta <b>datos</b> (donde está <b>planner.json</b>). En tableta o celular, crea y elige una carpeta como <b>Documentos/MiPlanner</b>.</li><li>Acepta el permiso para editar archivos que pide el navegador.</li></ol>
+      <p class="muted small" style="margin:0">Si eliges la carpeta de la app (donde está index.html), se usará automáticamente la subcarpeta <b>datos</b>.</p>
+      <div><button class="btn pri" id="b-elegir">${ic('folder', 's16')}Elegir carpeta</button></div>`);
+    $('#b-elegir').onclick = elegir;
+  }
+  async function elegir() {
+    try { const b = await Storage.elegirCarpeta(); await abrirSeguro(b); }
+    catch (e) { if (e.name !== 'AbortError') bienvenida(`No se pudo abrir esa carpeta: ${U.esc(e.message)}`); }
+  }
+  /* Abre la carpeta comprobando primero que siga existiendo; si falla, muestra qué pasó en vez de quedarse en "Cargando…" */
+  async function abrirSeguro(b) {
+    try {
+      await conTiempo(b.verificar ? b.verificar() : Promise.resolve(), 8000, 'la carpeta no respondió');
+      await conTiempo(abrirCon(b), 20000, 'la carga tardó demasiado');
+    } catch (e) {
+      console.error(e);
+      await Storage.olvidarHandle();
+      bienvenida(`<b>No pude abrir tu carpeta de datos “${U.esc(b.nombre)}”.</b><span class="small">Probablemente la moviste, la renombraste o OneDrive aún no la descarga. Elígela de nuevo. (Detalle: ${U.esc(e.message || e.name)})</span>`);
+    }
+  }
   async function iniciar() {
     registrarPWA();
+    window.addEventListener('unhandledrejection', ev => { console.error(ev.reason); if (Model.datos) toast('Error: ' + (ev.reason?.message || ev.reason)); else bienvenida(`<b>Algo falló al iniciar.</b><span class="small">${U.esc(ev.reason?.message || String(ev.reason))}</span>`); });
+    window.addEventListener('error', ev => { if (!Model.datos && $('#app')?.textContent.includes('Cargando')) bienvenida(`<b>Algo falló al iniciar.</b><span class="small">${U.esc(ev.message)}</span>`); });
     if (new URLSearchParams(location.search).has('prueba')) { await abrirCon(Storage.memBackend('prueba (memoria)')); return; }
     if (!Storage.SOPORTADO) {
       pantalla(`<h1>Abre Mi Planner en Edge o Chrome</h1><p>Esta app guarda todo en una carpeta de tu computadora y para eso necesita <b>Microsoft Edge</b> o <b>Google Chrome</b> (versión reciente). Este navegador no lo permite.</p>`);
       return;
     }
-    const st = await Storage.permisoGuardado(false).catch(() => ({ estado: 'ninguna' }));
-    if (st.estado === 'ok') { await abrirCon(st.backend); return; }
-    const elegir = async () => { try { const b = await Storage.elegirCarpeta(); await abrirCon(b); } catch (e) { if (e.name !== 'AbortError') alert('No se pudo abrir la carpeta: ' + e.message); } };
+    const st = await conTiempo(Storage.permisoGuardado(false), 5000).catch(() => ({ estado: 'ninguna' }));
+    if (st.estado === 'ok') { await abrirSeguro(st.backend); return; }
     if (st.estado === 'pedir') {
       pantalla(`<h1>Mi Planner</h1><p>Da clic para abrir tu carpeta de datos <b>${U.esc(st.nombre)}</b>. El navegador pide confirmar el permiso en cada sesión; es un solo clic.</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" id="b-abrir">${ic('folder', 's16')}Abrir ${U.esc(st.nombre)}</button><button class="btn" id="b-otra">Elegir otra carpeta</button></div>`);
-      $('#b-abrir').onclick = async () => { const r = await Storage.permisoGuardado(true); if (r.estado === 'ok') await abrirCon(r.backend); };
+      $('#b-abrir').onclick = async () => {
+        try { const r = await Storage.permisoGuardado(true); if (r.estado === 'ok') await abrirSeguro(r.backend); }
+        catch (e) { await Storage.olvidarHandle(); bienvenida(`<b>No pude abrir “${U.esc(st.nombre)}”.</b><span class="small">Elígela de nuevo. (Detalle: ${U.esc(e.message)})</span>`); }
+      };
       $('#b-otra').onclick = elegir;
       return;
     }
-    pantalla(`<h1>Bienvenido a Mi Planner</h1><p>Tus tareas se guardan en archivos dentro de una carpeta de tu computadora. <b>Nada se guarda en el navegador</b> ni sale a internet.</p>
-      <ol><li>Da clic en <b>Elegir carpeta</b>.</li><li>En la laptop, elige la carpeta <b>datos</b> que viene junto a index.html. En tableta o celular, crea y elige una carpeta como <b>Documentos/MiPlanner</b>.</li><li>Acepta el permiso para editar archivos que pide el navegador.</li></ol>
-      <p class="muted small" style="margin:0">Si eliges la carpeta de la app (donde está index.html), se usará automáticamente la subcarpeta <b>datos</b>.</p>
-      <div><button class="btn pri" id="b-elegir">${ic('folder', 's16')}Elegir carpeta</button></div>`);
-    $('#b-elegir').onclick = elegir;
+    bienvenida();
   }
 
   return { iniciar, UI, render, R, A, toast, abrirCon };

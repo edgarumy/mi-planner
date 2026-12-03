@@ -25,7 +25,7 @@ const MV = (() => {
         <button class="iconbtn x" data-a="cerrarModal" aria-label="Cerrar">${ic('x')}</button></div></div>
 
       <section class="card" aria-label="Estado de la tarea"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px"><span class="lab" style="text-transform:uppercase;letter-spacing:.06em;font-size:12px">Estado de la tarea</span>
-        <div class="statusbar" role="group" aria-label="Estado">${ESTADOS.map(([k, l]) => `<button class="st-${k} ${t.estado === k ? 'on' : ''}" aria-pressed="${t.estado === k}" data-a="dEstado" data-id="${t.id}" data-v="${k}">${l}</button>`).join('')}</div></div>
+        <div class="statusbar" role="group" aria-label="Estado">${ESTADOS.map(([k, l]) => `<button class="${t.estado === k ? 'on' : ''}" style="--sc:${colorDe(k)}" aria-pressed="${t.estado === k}" data-a="dEstado" data-id="${t.id}" data-v="${k}">${l}</button>`).join('')}</div></div>
         ${t.estado === 'espera' ? `<div class="waitbox">${ic('clock', 's20')}
           <div class="f"><label for="d-persona">¿A quién esperas?</label><input id="d-persona" class="inp" value="${e(s.persona || '')}" data-ch="dEspera" data-k="persona" data-id="${t.id}" placeholder="Persona o equipo"></div>
           <div class="f" style="flex-grow:2"><label for="d-motivo">¿Qué esperas?</label><input id="d-motivo" class="inp" value="${e(s.motivo || '')}" data-ch="dEspera" data-k="motivo" data-id="${t.id}" placeholder="Ej. el client secret"></div>

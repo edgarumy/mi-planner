@@ -1,11 +1,27 @@
 /* Modelo de datos y reglas de negocio */
 'use strict';
 
-const ESTADOS = [
-  ['bandeja', 'Bandeja'], ['porhacer', 'Por hacer'], ['encurso', 'En curso'],
-  ['espera', 'En espera'], ['hecho', 'Hecho'], ['parking', 'Parking Lot']
+/* Estados: configurables (nombre, color, orden, si se muestran en el tablero).
+   El "tipo" define el comportamiento: bandeja, activo, espera, hecho, parking. Los estados propios son de tipo activo. */
+const ESTADOS_BASE = [
+  { key: 'bandeja', nombre: 'Bandeja', color: '#6a4ce2', tipo: 'bandeja', visible: true },
+  { key: 'porhacer', nombre: 'Por hacer', color: '#00b894', tipo: 'activo', visible: true },
+  { key: 'encurso', nombre: 'En curso', color: '#257de0', tipo: 'activo', visible: true },
+  { key: 'espera', nombre: 'En espera', color: '#f2a600', tipo: 'espera', visible: true },
+  { key: 'hecho', nombre: 'Hecho', color: '#008a17', tipo: 'hecho', visible: true },
+  { key: 'parking', nombre: 'Parking Lot', color: '#ee7fac', tipo: 'parking', visible: true }
 ];
-const EST = Object.fromEntries(ESTADOS);
+const COLORES_ESTADO = ['#6a4ce2', '#00b894', '#257de0', '#f2a600', '#008a17', '#ee7fac', '#f47230', '#ec4647', '#8a8f9c', '#0e7490'];
+let ESTADOS = ESTADOS_BASE.map(e => [e.key, e.nombre]);
+let EST = Object.fromEntries(ESTADOS);
+let ESTC = Object.fromEntries(ESTADOS_BASE.map(e => [e.key, e]));
+function refrescarEstados(lista) {
+  const l = (lista || ESTADOS_BASE).slice().sort((a, b) => a.orden - b.orden);
+  ESTADOS = l.map(e => [e.key, e.nombre]); EST = Object.fromEntries(ESTADOS); ESTC = Object.fromEntries(l.map(e => [e.key, e]));
+}
+const tipoDe = k => ESTC[k]?.tipo || 'activo';
+const colorDe = k => ESTC[k]?.color || '#8a8f9c';
+const nombreEst = k => EST[k] || k;
 const PRIORIDADES = [['alta', 'Alta'], ['media', 'Media'], ['baja', 'Baja']];
 const COLORES = ['#2E5BBA', '#0F766E', '#6D4AA8', '#B45309', '#9F1D5A', '#3E7C2F', '#B42318', '#1D6F99', '#7A5C00', '#5B5F6B'];
 const ARCHIVO_DATOS = 'planner.json';
@@ -24,7 +40,7 @@ const Model = (() => {
     return {
       version: 1,
       seq: { T: 0, R: 0, P: 0 },
-      config: { espacio: 'Trabajo', maxPrioridades: 10, diasEstancada: 15, diasHechoTablero: 7, diasArchivo: 90, parkingRevisado: U.hoy() },
+      config: { estados: ESTADOS_BASE.map((e, i) => Object.assign({ orden: i }, e)), espacio: 'Trabajo', maxPrioridades: 10, diasEstancada: 15, diasHechoTablero: 7, diasArchivo: 90, parkingRevisado: U.hoy() },
       proyectos: [], tareas: [], recurrentes: [],
       plan: { fecha: U.hoy(), items: [], decididos: [], planeadoA: null },
       planAnterior: null
@@ -36,8 +52,21 @@ const Model = (() => {
     for (const k of ['proyectos', 'tareas', 'recurrentes']) d[k] = d[k] || [];
     d.seq = Object.assign(n.seq, d.seq || {});
     d.plan = Object.assign(n.plan, d.plan || {});
-    for (const t of d.tareas) normTarea(t);
+    // estados: completa los base que falten y conserva los personalizados
+    const est = Array.isArray(d.config.estados) ? d.config.estados : [];
+    ESTADOS_BASE.forEach((b, i) => { if (!est.find(e => e.key === b.key)) est.push(Object.assign({ orden: i }, b)); });
+    est.forEach((e, i) => { if (e.orden == null) e.orden = i; if (e.visible == null) e.visible = true; const b = ESTADOS_BASE.find(x => x.key === e.key); if (b) e.tipo = b.tipo; else e.tipo = 'activo'; });
+    d.config.estados = est; refrescarEstados(est);
+    for (const p of d.proyectos) normProyecto(p);
+    for (const t of d.tareas) { normTarea(t); if (!ESTC[t.estado]) t.estado = 'porhacer'; }
     return d;
+  }
+  function normProyecto(p) {
+    for (const k of ['descripcion', 'solicitante', 'responsable']) if (p[k] == null) p[k] = '';
+    if (p.inicio === undefined) p.inicio = null; if (p.fin === undefined) p.fin = null;
+    if (!p.estadoP) p.estadoP = p.parking ? 'pausa' : 'encurso';
+    p.contactos = p.contactos || []; p.notas = p.notas || []; p.enlaces = p.enlaces || [];
+    return p;
   }
   function normTarea(t) {
     t.subtareas = t.subtareas || []; t.bitacora = t.bitacora || []; t.adjuntos = t.adjuntos || [];
@@ -50,7 +79,7 @@ const Model = (() => {
   async function cargar(backend) {
     B = backend; ARCH = {};
     const txt = await B.readText(ARCHIVO_DATOS);
-    D = txt ? migrar(JSON.parse(txt)) : nuevo();
+    D = migrar(txt ? JSON.parse(txt) : nuevo());
     for (const f of await B.list('archivo')) {
       const m = f.name.match(/^(\d{4})\.json$/);
       if (m && f.kind === 'file') { const a = JSON.parse(await B.readText('archivo/' + f.name) || '{"tareas":[]}'); ARCH[m[1]] = (a.tareas || []).map(normTarea); }
@@ -117,12 +146,12 @@ const Model = (() => {
   const esArchivada = t => !D.tareas.includes(t);
   const proyecto = id => D.proyectos.find(p => p.id === id) || null;
   const recurrente = id => D.recurrentes.find(r => r.id === id) || null;
-  const activa = t => !['hecho', 'parking'].includes(t.estado);
+  const activa = t => !['hecho', 'parking'].includes(tipoDe(t.estado));
   const vencida = t => activa(t) && t.estado !== 'bandeja' && t.fecha && t.fecha < U.hoy();
   const ultimaNota = t => [...t.bitacora].reverse().find(b => b.tipo === 'nota') || null;
   function estancadas() {
     const lim = U.addDias(U.hoy(), -D.config.diasEstancada);
-    return D.tareas.filter(t => ['porhacer', 'encurso', 'espera'].includes(t.estado) && !t.recurrenteId && U.dateOfTs(t.actualizada) < lim);
+    return D.tareas.filter(t => ['activo', 'espera'].includes(tipoDe(t.estado)) && !t.recurrenteId && U.dateOfTs(t.actualizada) < lim);
   }
 
   /* ---------- Tareas ---------- */
@@ -172,7 +201,7 @@ const Model = (() => {
     if (t.estado === estado && !extra.espera) return;
     tocar(t);
     const antes = t.estado;
-    let texto = `Estado: ${EST[antes]} → ${EST[estado]}`;
+    let texto = `Estado: ${nombreEst(antes)} → ${nombreEst(estado)}`;
     if (antes === 'espera' && estado !== 'espera') {
       if (t.espera?.persona) texto += ` (respondió ${t.espera.persona})`;
       t.espera = null;
@@ -251,7 +280,7 @@ const Model = (() => {
 
   /* ---------- Proyectos ---------- */
   function crearProyecto(nombre, extra = {}) {
-    const p = Object.assign({ id: siguienteId('P'), nombre, color: COLORES[D.proyectos.length % COLORES.length], fijado: D.proyectos.filter(x => x.fijado).length < 6, parking: false, archivado: false, creado: U.ahora() }, extra);
+    const p = normProyecto(Object.assign({ id: siguienteId('P'), nombre, color: COLORES[D.proyectos.length % COLORES.length], fijado: D.proyectos.filter(x => x.fijado).length < 6, parking: false, archivado: false, creado: U.ahora() }, extra));
     D.proyectos.push(p); cambio(); return p;
   }
   function proyectoPorNombre(n) {
@@ -284,7 +313,7 @@ const Model = (() => {
     if (!forzar && !urgente && prioridadesUsadas() >= D.config.maxPrioridades) return false;
     D.plan.items.push(id);
     const t = get(id);
-    if (t) { if (urgente) t.urgente = true; if (t.estado === 'bandeja' || t.estado === 'parking') { tocar(t); log(t, `Estado: ${EST[t.estado]} → Por hacer.`); t.estado = 'porhacer'; } }
+    if (t) { if (urgente) t.urgente = true; if (t.estado === 'bandeja' || t.estado === 'parking') { tocar(t); log(t, `Estado: ${nombreEst(t.estado)} → ${nombreEst('porhacer')}.`); t.estado = 'porhacer'; } }
     cambio(); return true;
   }
   function quitarDia(id, silencioso) {
@@ -416,6 +445,42 @@ const Model = (() => {
     cambio();
   }
 
+  /* ---------- Configuración de estados ---------- */
+  function guardarEstados() { D.config.estados.forEach((e, i) => { e.orden = i; }); refrescarEstados(D.config.estados); cambio(); }
+  function estadoCfg(key) { return D.config.estados.find(e => e.key === key); }
+  function actualizarEstado(key, cambios) { const e = estadoCfg(key); if (!e) return; Object.assign(e, cambios); guardarEstados(); }
+  function moverEstado(key, dir) {
+    const l = D.config.estados.sort((a, b) => a.orden - b.orden); const i = l.findIndex(e => e.key === key); const j = i + dir;
+    if (i < 0 || j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; guardarEstados();
+  }
+  function agregarEstado(nombre) {
+    const usados = new Set(D.config.estados.map(e => e.color));
+    const color = COLORES_ESTADO.find(c => !usados.has(c)) || COLORES_ESTADO[D.config.estados.length % COLORES_ESTADO.length];
+    const hecho = D.config.estados.findIndex(e => e.key === 'hecho');
+    const e = { key: 'e_' + U.uid().slice(0, 6), nombre, color, tipo: 'activo', visible: true };
+    D.config.estados.sort((a, b) => a.orden - b.orden).splice(hecho < 0 ? D.config.estados.length : hecho, 0, e);
+    guardarEstados(); return e;
+  }
+  function eliminarEstado(key) {
+    const e = estadoCfg(key); if (!e || ESTADOS_BASE.some(b => b.key === key)) return 0;
+    let n = 0; for (const t of todas()) if (t.estado === key) { t.estado = 'porhacer'; log(t, `El estado "${e.nombre}" se eliminó; la tarea pasó a ${nombreEst('porhacer')}.`); n++; }
+    D.config.estados = D.config.estados.filter(x => x.key !== key); Object.keys(ARCH).forEach(y => archSucio.add(y)); guardarEstados(); return n;
+  }
+
+  /* ---------- Detalle de proyecto: contactos y notas ---------- */
+  function agregarContacto(p, c) { p.contactos.push(Object.assign({ id: U.uid(), nombre: '', rol: 'Técnico', tema: '', contacto: '' }, c)); cambio(); }
+  function actualizarContacto(p, cid, cambios) { const c = p.contactos.find(x => x.id === cid); if (c) { Object.assign(c, cambios); cambio(); } }
+  function quitarContacto(p, cid) { p.contactos = p.contactos.filter(x => x.id !== cid); cambio(); }
+  function agregarNotaProyecto(p, texto) { p.notas.push({ id: U.uid(), texto, ts: U.ahora(), tareaId: null }); cambio(); }
+  function quitarNotaProyecto(p, nid) { p.notas = p.notas.filter(x => x.id !== nid); cambio(); }
+  function notaATarea(p, nid) {
+    const n = p.notas.find(x => x.id === nid); if (!n || n.tareaId) return null;
+    const res = desdeCaptura(n.texto, { estado: 'porhacer', proyectoId: p.id, origen: `Creada desde una nota del proyecto ${p.nombre}.` });
+    const t = res?.tarea; if (!t) return null;
+    if (U.parseCaptura(n.texto).proyecto) { t.proyectoId = p.id; }
+    n.tareaId = t.id; cambio(); return t;
+  }
+
   return {
     get datos() { return D; }, get backend() { return B; }, get estadoGuardado() { return { ultimoGuardado, errorGuardado, guardando }; },
     set onCambio(fn) { onCambio = fn; },
@@ -426,6 +491,8 @@ const Model = (() => {
     crearProyecto, proyectoPorNombre, actualizarProyecto, eliminarProyecto,
     asegurarDia, enDia, prioridadesUsadas, agregarDia, quitarDia, moverDia, decidir, marcarPlaneado, pendientesAyer, venceHoyOAntes, seguimientosHoy,
     ocurre, freqTexto, proximaFecha, crearRecurrente, actualizarRecurrente, eliminarRecurrente, generarRecurrentes, saltarHoy, hacerRecurrente, instancias,
-    leerMovil, importarMovil, guardarExportacion, cargarEjemplo, log, tocar
+    leerMovil, importarMovil, guardarExportacion, cargarEjemplo, log, tocar,
+    estadoCfg, actualizarEstado, moverEstado, agregarEstado, eliminarEstado, guardarEstados,
+    agregarContacto, actualizarContacto, quitarContacto, agregarNotaProyecto, quitarNotaProyecto, notaATarea
   };
 })();

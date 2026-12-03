@@ -1,0 +1,62 @@
+PUBLICAR MI PLANNER EN GITHUB PAGES (para tableta Android y para compartir)
+==========================================================================
+
+Qué se publica: solo el programa (HTML, CSS, JS, íconos). Tus datos NO se
+suben: cada persona guarda los suyos en una carpeta de su propio dispositivo.
+El código queda visible públicamente, pero no contiene ninguna información tuya.
+
+Lo haces una sola vez. Tus amigos no necesitan cuenta de GitHub.
+
+
+A. CREAR EL SITIO (en la computadora, unos 10 minutos)
+-------------------------------------------------------
+1) Entra a https://github.com y crea una cuenta gratuita (o inicia sesión).
+2) Arriba a la derecha: "+" > "New repository".
+   - Repository name:  mi-planner
+   - Marca "Public".
+   - Da clic en "Create repository".
+3) En la página del repositorio nuevo, da clic en el enlace
+   "uploading an existing file".
+4) Arrastra a la página TODO lo que hay dentro de la carpeta MiPlanner,
+   EXCEPTO la carpeta "datos":
+       index.html, manifest.webmanifest, sw.js, carpeta css, carpeta js,
+       carpeta img (los LEEME son opcionales)
+   Espera a que suban y da clic en "Commit changes".
+5) Ve a "Settings" (pestaña del repositorio) > "Pages" (menú izquierdo).
+   - En "Build and deployment" > Source: "Deploy from a branch".
+   - Branch: "main" y carpeta "/ (root)". Da clic en "Save".
+6) Espera 1 o 2 minutos y recarga esa página. Arriba aparecerá tu dirección:
+       https://TU-USUARIO.github.io/mi-planner/
+   Ábrela en la computadora para comprobar que carga.
+
+
+B. INSTALARLA EN LA TABLETA O CELULAR ANDROID
+---------------------------------------------
+1) Revisa la versión de Chrome: Chrome > ⋮ > Configuración > Acerca de Chrome.
+   Debe ser 132 o superior (si no, actualízalo en Play Store).
+2) Abre tu dirección https://TU-USUARIO.github.io/mi-planner/ en Chrome.
+3) Menú ⋮ > "Agregar a pantalla principal" (o "Instalar app") > Instalar.
+4) Ábrela desde el ícono nuevo.
+5) Toca "Elegir carpeta". Crea una carpeta nueva, por ejemplo
+   Documentos/MiPlanner, elígela y permite el acceso.
+   (Android no deja elegir la raíz de "Descargas" ni del almacenamiento.)
+6) Después de la primera vez funciona sin internet.
+
+
+C. PUBLICAR UNA ACTUALIZACIÓN
+-----------------------------
+1) En github.com abre tu repositorio mi-planner > "Add file" > "Upload files".
+2) Arrastra los archivos nuevos que te entregue (mismas carpetas); reemplazan
+   a los anteriores. Da clic en "Commit changes".
+3) En 1 o 2 minutos el sitio se actualiza. La tableta toma la versión nueva la
+   próxima vez que abras la app con internet (si no la ves, ciérrala y ábrela
+   de nuevo).
+Tus datos no se tocan: viven en la carpeta de cada dispositivo.
+
+
+D. COMPARTIRLA CON AMIGOS
+-------------------------
+Mándales tu dirección y los pasos de la sección B. Cada quien guarda sus datos
+en su propio dispositivo; ni tú ves los de ellos ni ellos los tuyos.
+Funciona en Android con Chrome 132+ y en computadoras con Edge o Chrome.
+No funciona en iPhone/iPad ni en Firefox.

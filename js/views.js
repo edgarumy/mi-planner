@@ -37,7 +37,7 @@ const V = (() => {
     const p = M().proyecto(pid);
     return p ? `<span class="chip" style="--c:${e(p.color)}">${e(p.nombre)}</span>` : '';
   }
-  const pill = s => `<span class="pill st-${s}">${EST[s]}</span>`;
+  const pill = s => `<span class="pill" style="--sc:${colorDe(s)}">${e(nombreEst(s))}</span>`;
   const prioTxt = p => p === 'alta' ? '<span class="badge red">Alta</span>' : (p === 'media' ? '<span class="badge gray">Media</span>' : (p === 'baja' ? '<span class="badge gray">Baja</span>' : ''));
   function metaTarea(t, opts = {}) {
     const out = [];
@@ -89,14 +89,16 @@ const V = (() => {
       <button class="side-search" data-a="buscar">${ic('search', 's16')}<span>Buscar</span><kbd>Ctrl K</kbd></button>
       ${it('midia', 'midia', 'Mi día', 'sun', n.midia, false, v === 'midia' || v === 'planear')}
       ${it('bandeja', 'bandeja', 'Bandeja', 'inbox', n.bandeja, false, v === 'bandeja')}
-      ${it('tareas', 'grid', 'Tareas', 'table', n.tareas, false, ['grid', 'tablero', 'cal'].includes(v))}
+      ${it('tareas', 'tablero', 'Tareas', 'board', n.tareas, false, ['grid', 'tablero', 'cal'].includes(v))}
+      ${it('metricas', 'metricas', 'Métricas', 'chart', 0, false, v === 'metricas')}
       ${it('espera', 'espera', 'En espera', 'clock', n.espera, seg > 0, v === 'espera')}
       ${it('parking', 'parking', 'Parking Lot', 'parking', n.parking, false, v === 'parking')}
       ${it('rec', 'recurrentes', 'Recurrentes', 'repeat', n.rec, false, v === 'recurrentes')}
       <div class="side-label">Proyectos fijados</div>
       ${fij.map(p => { const c = ts.filter(t => t.proyectoId === p.id && M().activa(t)).length;
-        return `<button class="nav-item side-proj" data-a="filtrarProyecto" data-id="${p.id}"><span class="dot" style="background:${e(p.color)}"></span><span>${e(p.nombre)}</span>${c ? `<span class="cnt">${c}</span>` : ''}</button>`; }).join('') || '<span class="muted small" style="padding:0 10px">Fija proyectos desde Proyectos.</span>'}
+        return `<a class="nav-item side-proj ${v === 'proyecto' && UI.proyectoId === p.id ? 'on' : ''}" href="#/proyecto/${p.id}"><span class="dot" style="background:${e(p.color)}"></span><span>${e(p.nombre)}</span>${c ? `<span class="cnt">${c}</span>` : ''}</a>`; }).join('') || '<span class="muted small" style="padding:0 10px">Fija proyectos desde Proyectos.</span>'}
       <a class="nav-item ${v === 'proyectos' ? 'on' : ''}" href="#/proyectos">${ic('folders', 's16')}<span>Todos los proyectos (${d.proyectos.filter(p => !p.archivado).length})</span></a>
+      <a class="nav-item ${v === 'config' ? 'on' : ''}" href="#/config" style="margin-top:12px">${ic('gear', 's16')}<span>Configuración</span></a>
       <div class="side-foot">
         <div class="row" title="Carpeta de datos">${ic('folder', 's16')}<span>${e(M().backend?.nombre || '')}</span></div>
         <div class="row" id="save-status">${estadoGuardado()}</div>
@@ -191,7 +193,7 @@ const V = (() => {
     const segs = M().seguimientosHoy();
     const bandeja = d.tareas.filter(t => t.estado === 'bandeja').length;
     const yaListadas = new Set([...ayer, ...vence].map(t => t.id));
-    const backlog = d.tareas.filter(t => ['porhacer', 'encurso'].includes(t.estado) && !M().enDia(t.id) && !yaListadas.has(t.id))
+    const backlog = d.tareas.filter(t => tipoDe(t.estado) === 'activo' && !M().enDia(t.id) && !yaListadas.has(t.id))
       .sort((a, b) => (a.prioridad === 'alta' ? 0 : 1) - (b.prioridad === 'alta' ? 0 : 1) || (a.fecha || '9999').localeCompare(b.fecha || '9999')).slice(0, 12);
     const items = d.plan.items.map(M().get).filter(Boolean);
     const usadas = M().prioridadesUsadas(), max = d.config.maxPrioridades;
@@ -233,7 +235,7 @@ const V = (() => {
   function filtroEstados(sel, scope) {
     return `<div class="fgroup"><span class="flab">Estados</span>${ESTADOS.map(([k, l]) => {
       const on = sel.has(k); const c = scope === 'grid' ? M().todas().filter(t => t.estado === k).length : D().tareas.filter(t => t.estado === k).length;
-      return `<button class="fchip st-${k} ${on ? 'on' : ''}" aria-pressed="${on}" data-a="toggleEstado" data-scope="${scope}" data-v="${k}"><span class="box">${on ? ic('check', 's14') : ''}</span>${l}<span class="c">${c}</span></button>`; }).join('')}
+      return `<button class="fchip ${on ? 'on' : ''}" style="--sc:${colorDe(k)}" aria-pressed="${on}" data-a="toggleEstado" data-scope="${scope}" data-v="${k}"><span class="box">${on ? ic('check', 's14') : ''}</span>${l}<span class="c">${c}</span></button>`; }).join('')}
       <span class="vsep"></span><button class="btn link sm" data-a="estadosTodos" data-scope="${scope}">Marcar todos</button><button class="btn link sm" data-a="estadosNinguno" data-scope="${scope}">Desmarcar todos</button></div>`;
   }
   function filtroProyectos(UI) {
@@ -325,42 +327,42 @@ const V = (() => {
     if (M().enDia(t.id)) meta.push(`<span class="m" style="color:var(--accd)">${ic('sun', 's14')}Mi día</span>`);
     return `<div class="kcard" draggable="true" data-drag="card" data-id="${t.id}">${t.proyectoId ? `<div>${chip(t.proyectoId)}</div>` : ''}<button class="ttl ${t.estado === 'hecho' ? 'done' : ''}" data-a="abrir" data-id="${t.id}">${e(t.titulo)}</button>${w}${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}</div>`;
   }
-  function columna(key, titulo, ts, extra = '', clase = '', dot = '') {
-    return `<section class="bcol ${clase}" data-col="${key}"><div class="bcol-h">${dot}${e(titulo)}<span class="n">${ts.length}</span></div>
+  function columna(key, titulo, ts, extra = '', clase = '', dot = '', color = '') {
+    return `<section class="bcol ${clase}" data-col="${key}" ${color ? `style="--sc:${e(color)}"` : ''}><div class="bcol-h">${color ? `<span class="dot" style="background:${e(color)}"></span>` : dot}${e(titulo)}<span class="n">${ts.length}</span></div>
       ${ts.map(kcard).join('')}${extra}<div data-addwrap="${key}"><button class="add" data-a="agregarEnColumna" data-v="${key}">${ic('plus', 's16')}Agregar</button></div></section>`;
   }
   function tablero(UI) {
     const tb = UI.tablero; const d = D();
     const ts = d.tareas.filter(t => pasaProy(UI, t)).sort((a, b) => a.orden - b.orden);
     let cols = ''; const tabs = []; const cel = CEL();
-    const addCol = (key, titulo, n, html) => { tabs.push({ key, titulo, n }); if (!cel || key === tb.colMovil) cols += html; };
+    const addCol = (key, titulo, n, html) => { tabs.push({ key, titulo, n, color: tb.agrupar === 'estado' ? colorDe(key) : M().proyecto(key)?.color }); if (!cel || key === tb.colMovil) cols += html; };
     if (tb.agrupar === 'estado') {
       for (const [k, l] of ESTADOS) {
-        if (k === 'parking') continue;
+        const cfg = ESTC[k]; if (!cfg || !cfg.visible || cfg.tipo === 'parking') continue;
         let lista = ts.filter(t => t.estado === k), extra = '';
-        if (k === 'hecho') {
+        if (cfg.tipo === 'hecho') {
           const lim = U.addDias(U.hoy(), -d.config.diasHechoTablero);
-          const todasH = M().todas().filter(t => t.estado === 'hecho' && pasaProy(UI, t));
+          const todasH = M().todas().filter(t => t.estado === k && pasaProy(UI, t));
           lista = lista.filter(t => (U.dateOfTs(t.completada) || '') >= lim).sort((a, b) => (b.completada || '').localeCompare(a.completada || ''));
           extra = `<button class="btn link more" data-a="verCompletadas">Ver todas las completadas (${todasH.length})</button>`;
         }
-        addCol(k, l, lista.length, columna(k, k === 'hecho' ? 'Hecho · últimos 7 días' : l, lista, extra, 'st-' + k));
+        addCol(k, l, lista.length, columna(k, cfg.tipo === 'hecho' ? `${l} · últimos ${d.config.diasHechoTablero} días` : l, lista, extra, '', '', cfg.color));
       }
       const park = ts.filter(t => t.estado === 'parking');
-      addCol('parking', 'Parking Lot', park.length, (tb.parkingAbierto || cel)
-        ? `<section class="bcol pcol open" data-col="parking"><div class="bcol-h">${ic('parking', 's16')}Parking Lot<span class="n">${park.length}</span><button class="btn link sm hide-cel" style="margin-left:auto" data-a="parking" data-v="0">Ocultar</button></div>${park.map(kcard).join('')}</section>`
-        : `<section class="pcol" data-col="parking"><div style="display:flex;align-items:center;gap:8px;font-weight:700">${ic('parking')}Parking Lot</div><span class="small">${park.length} ${park.length === 1 ? 'tarea' : 'tareas'}</span><span class="small muted">Ideas y solicitudes sin fecha ni compromiso. No aparecen en Mi día. Suelta aquí una tarjeta para estacionarla.</span><button class="btn sm" data-a="parking" data-v="1">Mostrar</button></section>`);
+      if (ESTC.parking?.visible) addCol('parking', nombreEst('parking'), park.length, (tb.parkingAbierto || cel)
+        ? `<section class="bcol pcol open" data-col="parking" style="--sc:${colorDe('parking')}"><div class="bcol-h">${ic('parking', 's16')}${e(nombreEst('parking'))}<span class="n">${park.length}</span><button class="btn link sm hide-cel" style="margin-left:auto" data-a="parking" data-v="0">Ocultar</button></div>${park.map(kcard).join('')}</section>`
+        : `<section class="pcol" data-col="parking" style="--sc:${colorDe('parking')}"><div style="display:flex;align-items:center;gap:8px;font-weight:700">${ic('parking')}${e(nombreEst('parking'))}</div><span class="small">${park.length} ${park.length === 1 ? 'tarea' : 'tareas'}</span><span class="small muted">Ideas y solicitudes sin fecha ni compromiso. No aparecen en Mi día. Suelta aquí una tarjeta para estacionarla.</span><button class="btn sm" data-a="parking" data-v="1">Mostrar</button></section>`);
     } else {
       const act = ts.filter(t => M().activa(t));
       const ps = d.proyectos.filter(p => !p.archivado && (!UI.proyectos.size || UI.proyectos.has(p.id)));
-      for (const p of ps) { const l = act.filter(t => t.proyectoId === p.id); addCol(p.id, p.nombre, l.length, columna(p.id, p.nombre, l, '', '', `<span class="dot" style="background:${e(p.color)}"></span>`)); }
+      for (const p of ps) { const l = act.filter(t => t.proyectoId === p.id); addCol(p.id, p.nombre, l.length, columna(p.id, p.nombre, l, '', '', '', p.color)); }
       if (!UI.proyectos.size) { const l = act.filter(t => !t.proyectoId); addCol('none', 'Sin proyecto', l.length, columna('none', 'Sin proyecto', l)); }
     }
     return `<div class="head"><div><h1>Tablero</h1><p class="sub">${UI.proyectos.size ? `Filtrado a ${UI.proyectos.size} de ${d.proyectos.length} proyectos` : 'Todas las tareas de todos los proyectos'} · arrastra una tarjeta a otra columna para cambiarle el ${tb.agrupar === 'estado' ? 'estado' : 'proyecto'}</p></div>
       <div class="tools"><span class="muted small hide-cel">Agrupar por</span><div class="seg"><button class="${tb.agrupar === 'estado' ? 'on' : ''}" data-a="agrupar" data-v="estado">Estado</button><button class="${tb.agrupar === 'proyecto' ? 'on' : ''}" data-a="agrupar" data-v="proyecto">Proyecto</button></div>
       ${viewToggle('tablero')}<button class="btn pri hide-cel" data-a="nueva">${ic('plus', 's16')}Nueva tarea</button></div></div>
     ${botonFiltros(UI, resumenFiltros(UI))}<div class="filters ${UI.filtrosAbiertos ? 'open' : ''}">${filtroProyectos(UI)}</div>
-    ${cel ? `<div class="tabs" role="tablist" aria-label="Columnas">${tabs.map(x => `<button role="tab" class="tab ${x.key === tb.colMovil ? 'on' : ''} st-${x.key}" data-a="colMovil" data-v="${x.key}" data-col="${x.key}" aria-selected="${x.key === tb.colMovil}">${e(x.titulo)}<span class="n">${x.n}</span></button>`).join('')}</div>
+    ${cel ? `<div class="tabs" role="tablist" aria-label="Columnas">${tabs.map(x => `<button role="tab" class="tab ${x.key === tb.colMovil ? 'on' : ''}" style="--sc:${e(x.color || '#8a8f9c')}" data-a="colMovil" data-v="${x.key}" data-col="${x.key}" aria-selected="${x.key === tb.colMovil}">${e(x.titulo)}<span class="n">${x.n}</span></button>`).join('')}</div>
       <p class="muted small" style="margin:0">Mantén presionada una tarjeta y suéltala sobre otra pestaña para moverla.</p>` : ''}
     <div class="board-scroll"><div class="board">${cols || '<div class="empty" style="flex:1">Elige una columna.</div>'}</div></div>`;
   }
@@ -462,13 +464,13 @@ const V = (() => {
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Color</th><th>Proyecto</th><th>Activas</th><th>Hechas</th><th>Fijado</th><th>Parking Lot</th><th></th></tr></thead><tbody>
     ${d.proyectos.filter(p => !p.archivado).map(p => { const ts = M().todas().filter(t => t.proyectoId === p.id);
       return `<tr><td><div class="color-sw">${COLORES.map(c => `<button class="${c === p.color ? 'on' : ''}" style="background:${c}" data-a="proyColor" data-id="${p.id}" data-v="${c}" aria-label="Color ${c}"></button>`).join('')}</div></td>
-      <td class="t"><input class="inp" value="${e(p.nombre)}" data-ch="proyNombre" data-id="${p.id}" aria-label="Nombre del proyecto"></td><td>${ts.filter(t => M().activa(t)).length}</td><td>${ts.filter(t => t.estado === 'hecho').length}</td>
+      <td class="t"><div style="display:flex;gap:6px;align-items:center"><input class="inp" value="${e(p.nombre)}" data-ch="proyNombre" data-id="${p.id}" aria-label="Nombre del proyecto"><a class="btn sm" href="#/proyecto/${p.id}">Abrir</a></div></td><td>${ts.filter(t => M().activa(t)).length}</td><td>${ts.filter(t => t.estado === 'hecho').length}</td>
       <td><button class="btn sm ${p.fijado ? 'on' : ''}" data-a="proyFijar" data-id="${p.id}">${ic('pin', 's16')}${p.fijado ? 'Fijado' : 'Fijar'}</button></td>
       <td><button class="btn sm ${p.parking ? 'on' : ''}" data-a="proyParking" data-id="${p.id}" data-v="${p.parking ? 0 : 1}">${ic('parking', 's16')}${p.parking ? 'Estacionado' : 'Estacionar'}</button></td>
       <td><button class="iconbtn" data-a="proyEliminar" data-id="${p.id}" aria-label="Eliminar proyecto">${ic('trash', 's16')}</button></td></tr>`; }).join('') || '<tr><td colspan="7" class="muted">Aún no hay proyectos. Créalos aquí o escribiendo #nombre al capturar una tarea.</td></tr>'}
     </tbody></table></div>`;
   }
 
-  return { chip, pill, prioTxt, metaTarea, checkBtn, sidebar, estadoGuardado, miDia, planear, bandeja, grid, tablero, calendario, espera, parking, recurrentes, proyectos,
+  return { chip, pill, prioTxt, metaTarea, checkBtn, filtroProyectos, sidebar, estadoGuardado, miDia, planear, bandeja, grid, tablero, calendario, espera, parking, recurrentes, proyectos,
     filtrarGrid, ordenar, popLista, tablaGrid, proySelect, histDots };
 })();

@@ -1,4 +1,4 @@
-MI PLANNER — versión 1.2
+MI PLANNER — versión 2.0
 ========================
 
 Control de actividades diarias. Funciona sin internet, sin instalar nada y sin
@@ -87,6 +87,16 @@ desde tu celular.
 - Recurrentes: se crean solas según su frecuencia. Si un día no la
   completas, se reemplaza con la del día siguiente o se acumula (tú eliges).
 - Exportar a Excel: desde Tareas > Cuadrícula. Incluye hoja de resumen.
+- Métricas: indicadores generales, tareas por estado y por proyecto,
+  completadas por semana y lo que requiere atención. Se puede filtrar por
+  proyecto.
+- Proyectos: cada proyecto tiene su propia vista con avance, resumen de
+  estados, sus tareas, detalles (inicio, fin, quién lo pidió, a quién se
+  entrega, descripción), un directorio de contactos y notas rápidas que
+  puedes convertir en tareas con un clic.
+- Configuración: nombre, color y orden de los estados; cuáles se muestran
+  como columna en el tablero; estados propios (ej. "En revisión"); límites
+  de prioridades, días para tareas estancadas y archivo.
 - Historial de hechas: en Tareas > Cuadrícula marca el estado "Hecho" y
   aparece el selector (historial completo, esta semana, este mes, este año
   o un rango de fechas).

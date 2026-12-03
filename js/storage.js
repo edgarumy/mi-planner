@@ -35,6 +35,7 @@ const Storage = (() => {
           return out;
         } catch (e) { if (e.name === 'NotFoundError') return []; throw e; }
       },
+      async verificar() { for await (const _ of root.entries()) break; return true; },  // lanza error si la carpeta ya no existe
       async remove(path) {
         try { const { dirs, name } = split(path); const d = await dir(dirs, false); await d.removeEntry(name, { recursive: true }); }
         catch (e) { if (e.name !== 'NotFoundError') throw e; }
